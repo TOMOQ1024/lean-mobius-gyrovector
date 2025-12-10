@@ -1,9 +1,9 @@
 /-
   Möbius Gyrovector Space の形式化
-  
+
   Gyrovector Space は双曲幾何学における座標系であり，
   Einstein の相対論的速度合成則や Möbius 変換と深く関連している．
-  
+
   参考文献:
   - Ungar, A.A. "Analytic Hyperbolic Geometry and Albert Einstein's Special Theory of Relativity"
   - Ungar, A.A. "Hyperbolic Triangle Centers"
@@ -73,6 +73,7 @@ def mobiusAddVec (a b : V) : V :=
 /-- Möbius 逆元 -/
 def mobiusNegVec (a : V) : V := -a
 
+omit [InnerProductSpace ℝ V] [CompleteSpace V] in
 /-- ゼロベクトルは単位球に含まれる -/
 theorem zero_in_ball : ‖(0 : V)‖ < 1 := by simp
 
@@ -82,13 +83,46 @@ def zero : MobiusBall V := ⟨0, zero_in_ball⟩
 instance : Zero (MobiusBall V) where
   zero := zero
 
-/-- 分母は正である（証明は今後の課題） -/
-theorem mobiusDenom_pos (a b : V) (ha : ‖a‖ < 1) (hb : ‖b‖ < 1) : 
+omit [CompleteSpace V] in
+/-- 分母は正である -/
+theorem mobiusDenom_pos (a b : V) (ha : ‖a‖ < 1) (hb : ‖b‖ < 1) :
     0 < mobiusDenom a b := by
-  sorry -- 証明は今後の課題
+  unfold mobiusDenom
+  -- ゴール: 0 < 1 + 2 * ⟪a, b⟫_ℝ + ‖a‖ ^ 2 * ‖b‖ ^ 2
+  --
+  -- 証明の方針:
+  -- 1. Cauchy-Schwarz: ⟪a, b⟫ ≥ -‖a‖‖b‖
+  -- 2. したがって: 1 + 2⟪a,b⟫ + ‖a‖²‖b‖² ≥ 1 - 2‖a‖‖b‖ + (‖a‖‖b‖)² = (1 - ‖a‖‖b‖)²
+  -- 3. ‖a‖‖b‖ < 1 なので (1 - ‖a‖‖b‖)² > 0
+  --
+  -- t = ‖a‖ * ‖b‖ とおく
+  set t := ‖a‖ * ‖b‖ with ht
+  -- Cauchy-Schwarz から下界を得る
+  have cs : ⟪a, b⟫_ℝ ≥ -t := neg_le_of_abs_le (abs_real_inner_le_norm a b)
+  -- t < 1 を示す
+  have ht_lt_one : t < 1 := by
+    have ha' : 0 ≤ ‖a‖ := norm_nonneg a
+    have hb' : 0 ≤ ‖b‖ := norm_nonneg b
+    calc t = ‖a‖ * ‖b‖ := rfl
+         _ ≤ ‖a‖ * 1 := mul_le_mul_of_nonneg_left (le_of_lt hb) ha'
+         _ = ‖a‖ := mul_one ‖a‖
+         _ < 1 := ha
+  -- t ≥ 0 を示す
+  have ht_nonneg : 0 ≤ t := mul_nonneg (norm_nonneg a) (norm_nonneg b)
+  -- 下界の計算
+  have lower_bound : 1 + 2 * ⟪a, b⟫_ℝ + ‖a‖ ^ 2 * ‖b‖ ^ 2 ≥ (1 - t) ^ 2 := by
+    have h1 : 2 * ⟪a, b⟫_ℝ ≥ 2 * (-t) := by linarith
+    have h2 : ‖a‖ ^ 2 * ‖b‖ ^ 2 = t ^ 2 := by ring
+    calc 1 + 2 * ⟪a, b⟫_ℝ + ‖a‖ ^ 2 * ‖b‖ ^ 2
+        ≥ 1 + 2 * (-t) + t ^ 2 := by linarith [h2]
+      _ = (1 - t) ^ 2 := by ring
+  -- (1 - t)² > 0 を示す
+  have pos_sq : 0 < (1 - t) ^ 2 := sq_pos_of_pos (by linarith : 0 < 1 - t)
+  -- 結論
+  linarith
 
 /-- Möbius 加法の結果は開単位球に含まれる（証明は今後の課題） -/
-theorem mobiusAdd_mem_ball (a b : V) (ha : ‖a‖ < 1) (hb : ‖b‖ < 1) : 
+theorem mobiusAdd_mem_ball (a b : V) (ha : ‖a‖ < 1) (hb : ‖b‖ < 1) :
     ‖mobiusAddVec a b‖ < 1 := by
   sorry -- 証明は今後の課題
 
@@ -99,6 +133,7 @@ def add (a b : MobiusBall V) : MobiusBall V :=
 instance : Add (MobiusBall V) where
   add := add
 
+omit [InnerProductSpace ℝ V] [CompleteSpace V] in
 /-- 逆元が開単位球に含まれる -/
 theorem neg_mem_ball (a : V) (ha : ‖a‖ < 1) : ‖mobiusNegVec a‖ < 1 := by
   simp [mobiusNegVec, ha]
@@ -132,21 +167,55 @@ def gyr (a b c : MobiusBall V) : MobiusBall V :=
 
 /-- 左単位元則: 0 ⊕ a = a -/
 theorem zero_add (a : MobiusBall V) : (0 : MobiusBall V) + a = a := by
-  sorry -- 証明は今後の課題
+  -- MobiusBall の等式は，内部の値 (val) が等しいことを示せばよい
+  apply Subtype.ext
+  -- ゴール: (0 + a).val = a.val
+  -- 直接計算で示す（0 + a の定義を手動で展開）
+  change mobiusAddVec (0 : V) a.val = a.val
+  -- 定義を展開
+  unfold mobiusAddVec mobiusCoeffA mobiusCoeffB mobiusDenom
+  -- ⟪0, a⟫ = 0 と ‖0‖ = 0 を適用
+  simp only [inner_zero_left, norm_zero, mul_zero, add_zero, zero_mul,
+             sub_zero, pow_two, smul_zero, one_smul, inv_one]
+  -- 最後に 0 + a = a（ベクトル空間の性質）を適用
+  exact _root_.zero_add a.val
 
 /-- 左逆元則: (⊖a) ⊕ a = 0 -/
 theorem neg_add_self (a : MobiusBall V) : -a + a = 0 := by
-  sorry -- 証明は今後の課題
+  apply Subtype.ext
+  change mobiusAddVec (-a.val) a.val = (0 : V)
+  unfold mobiusAddVec mobiusCoeffA mobiusCoeffB mobiusDenom
+  -- Step 1: ⟪-a, a⟫ = -⟪a, a⟫ = -‖a‖² を適用
+  rw [inner_neg_left, real_inner_self_eq_norm_sq]
+  -- Step 2: ‖-a‖ = ‖a‖ を適用
+  rw [norm_neg]
+  -- Step 3: 算術を簡約
+  -- 分子: (1 - 2‖a‖² + ‖a‖²) • (-a) + (1 - ‖a‖²) • a
+  --     = (1 - ‖a‖²) • (-a) + (1 - ‖a‖²) • a
+  --     = (1 - ‖a‖²) • (-a + a) = (1 - ‖a‖²) • 0 = 0
+  -- 分母: 1 - 2‖a‖² + ‖a‖⁴ = (1 - ‖a‖²)²
+  ring_nf
+  simp only [smul_neg, neg_add_cancel, smul_zero]
 
-/-- Gyro-結合則: a ⊕ (b ⊕ c) = (a ⊕ b) ⊕ gyr[a,b]c -/
-theorem gyro_assoc (a b c : MobiusBall V) : 
+/--
+Gyro-結合則: a ⊕ (b ⊕ c) = (a ⊕ b) ⊕ gyr[a,b]c
+
+この証明は非常に複雑で，多くの補助補題が必要．
+将来の課題として残す．
+-/
+theorem gyro_assoc (a b c : MobiusBall V) :
     a + (b + c) = (a + b) + gyr a b c := by
-  sorry -- 証明は今後の課題
+  sorry -- TODO: 複雑な計算が必要
 
-/-- Gyro-可換則: a ⊕ b = gyr[a,b](b ⊕ a) -/
-theorem gyro_comm (a b : MobiusBall V) : 
+/--
+Gyro-可換則: a ⊕ b = gyr[a,b](b ⊕ a)
+
+この証明も非常に複雑．
+将来の課題として残す．
+-/
+theorem gyro_comm (a b : MobiusBall V) :
     a + b = gyr a b (b + a) := by
-  sorry -- 証明は今後の課題
+  sorry -- TODO: 複雑な計算が必要
 
 end MobiusBall
 
